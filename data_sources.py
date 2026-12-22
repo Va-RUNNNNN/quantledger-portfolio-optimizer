@@ -1,4 +1,4 @@
-"""Market data, AMFI mutual fund NAV helpers, and Gold/Jewellery pricing."""
+"""Market data, AMFI mutual fund NAV helpers, and Gold/Silver/Platinum Jewellery pricing."""
 
 from __future__ import annotations
 
@@ -9,13 +9,17 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-PURITY_FACTORS = {"24K": 1.0, "22K": 22.0 / 24.0, "18K": 18.0 / 24.0, "14K": 14.0 / 24.0}
+METAL_PURITY = {
+    "Gold": {"24K": 1.0, "22K": 22.0 / 24.0, "18K": 18.0 / 24.0, "14K": 14.0 / 24.0},
+    "Silver": {"999 Fine": 0.999, "925 Sterling": 0.925, "800 Silver": 0.800},
+    "Platinum": {"950 PT": 0.950, "900 PT": 0.900},
+}
 
 
 @dataclass(frozen=True)
 class JewelleryBreakdown:
     purity_rate_per_gram: float
-    base_gold_value: float
+    base_metal_value: float
     making_charge: float
     subtotal_before_gst: float
     gst_amount: float
@@ -108,32 +112,38 @@ def fetch_amfi_nav_table(timeout: int = 12) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["scheme_code", "scheme_name", "nav", "date"])
 
 
-def estimate_gold_24k_inr_per_gram(
-    fallback_inr: float = 12500.0,
-    import_duty_and_gst_pct: float = 9.0,  # ~6% customs + 3% GST approx
+def estimate_metal_inr_per_gram(
+    metal: str = "Gold",
+    import_duty_and_gst_pct: float = 9.0,
 ) -> tuple[float, str]:
-    """Derive 24K gold rate (INR/g) from GC=F (USD/oz) * USDINR=X."""
+    """Estimate pure metal rate (INR/g) from Yahoo Futures * USDINR=X."""
+    ticker_map = {"Gold": "GC=F", "Silver": "SI=F", "Platinum": "PL=F"}
+    fallback_map = {"Gold": 12500.0, "Silver": 115.0, "Platinum": 3200.0}
+    sym = ticker_map.get(metal, "GC=F")
+    fallback = fallback_map.get(metal, 12500.0)
+
     try:
-        quotes = fetch_latest_quotes(("GC=F", "USDINR=X"))
-        if "GC=F" in quotes and "USDINR=X" in quotes:
-            base_inr_per_g = (quotes["GC=F"] * quotes["USDINR=X"]) / 31.1034768
+        quotes = fetch_latest_quotes((sym, "USDINR=X"))
+        if sym in quotes and "USDINR=X" in quotes:
+            base_inr_per_g = (quotes[sym] * quotes["USDINR=X"]) / 31.1034768
             retail_est = base_inr_per_g * (1.0 + import_duty_and_gst_pct / 100.0)
-            return round(float(retail_est), 2), "Derived from GC=F * USDINR=X (+duty/GST est.)"
+            return round(float(retail_est), 2), f"Derived from {sym} * USDINR=X (+duty/GST est.)"
     except Exception:
         pass
-    return fallback_inr, "Default fallback estimate (enter showroom rate manually)"
+    return fallback, f"Default fallback estimate for {metal} (edit manually)"
 
 
 def calculate_jewellery_price(
-    gold_24k_per_gram: float,
+    base_24k_per_gram: float,
     grams: float,
+    metal: str = "Gold",
     purity: str = "22K",
     making_pct: float = 12.0,
     gst_pct: float = 3.0,
     buyback_haircut_pct: float = 3.0,
 ) -> JewelleryBreakdown:
-    factor = PURITY_FACTORS.get(purity, 22.0 / 24.0)
-    purity_rate = gold_24k_per_gram * factor
+    factor = METAL_PURITY.get(metal, METAL_PURITY["Gold"]).get(purity, 1.0)
+    purity_rate = base_24k_per_gram * factor
     base_value = purity_rate * grams
     making_charge = base_value * (making_pct / 100.0)
     subtotal = base_value + making_charge
@@ -144,7 +154,7 @@ def calculate_jewellery_price(
 
     return JewelleryBreakdown(
         purity_rate_per_gram=purity_rate,
-        base_gold_value=base_value,
+        base_metal_value=base_value,
         making_charge=making_charge,
         subtotal_before_gst=subtotal,
         gst_amount=gst_amount,

@@ -1,0 +1,56 @@
+# Portfolio Lab
+
+A standalone Streamlit dashboard for exploring historical stock returns, portfolio risk, and long-only mean–variance allocations.
+
+## Run the dashboard
+
+Python 3.10 or newer is recommended.
+
+```bash
+cd outputs
+python -m venv .venv
+```
+
+Activate the environment, then install and start the app:
+
+```bash
+python -m pip install -r requirements.txt
+streamlit run app.py
+```
+
+On Windows PowerShell, activate the environment with:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Enter Yahoo Finance symbols in the sidebar, such as `AAPL, MSFT, NVDA`. For Indian listings, use symbols such as `RELIANCE.NS` or `TCS.NS`. The app needs an internet connection to retrieve market prices.
+
+## Features
+
+- Historical adjusted-price trends and normalized performance
+- Long-only weights with a configurable maximum per asset
+- Maximum-Sharpe and minimum-volatility allocations
+- Efficient frontier, correlation matrix, drawdown, monthly returns, and strategy comparison
+- Estimated allocation amounts and CSV download
+- Methodology, literature notes, and research-gap summary
+
+## Model assumptions
+
+Daily adjusted close-to-close percentage returns are used. The app estimates annual expected return as the arithmetic daily mean multiplied by 252, and annual covariance as the daily sample covariance multiplied by 252. It uses a long-only allocation, a user-selected cap per asset, and a user-entered annual risk-free rate for Sharpe calculations. Strategy history assumes daily rebalancing; no transaction costs, taxes, slippage, liquidity constraints, or forward-looking return model are included.
+
+The optimizer describes a solution for the selected historical sample. It does not predict future performance or provide personalized investment advice. Yahoo Finance data availability and symbol coverage can vary.
+
+## Literature review and research gap
+
+Markowitz's mean–variance framework formalizes the trade-off between expected return and variance. Sharpe's asset-pricing work gives the context for expressing excess return per unit of risk. Later research by Ledoit and Wolf addresses estimation error in sample covariance matrices through shrinkage methods. This implementation is a transparent sample mean/sample covariance baseline. A suitable extension is to compare it against shrinkage estimates and assess results out of sample across market windows, with realistic rebalancing and trading costs.
+
+### References
+
+- Markowitz, H. (1952). “Portfolio Selection.” *The Journal of Finance*, 7(1), 77–91. [doi:10.1111/j.1540-6261.1952.tb01525.x](https://doi.org/10.1111/j.1540-6261.1952.tb01525.x)
+- Sharpe, W. F. (1964). “Capital Asset Prices: A Theory of Market Equilibrium under Conditions of Risk.” *The Journal of Finance*, 19(3), 425–442. [doi:10.1111/j.1540-6261.1964.tb02865.x](https://doi.org/10.1111/j.1540-6261.1964.tb02865.x)
+- Ledoit, O., & Wolf, M. (2004). “Honey, I Shrunk the Sample Covariance Matrix.” *The Journal of Portfolio Management*, 30(4), 110–119. [doi:10.3905/jpm.2004.110](https://doi.org/10.3905/jpm.2004.110)
+
+## Viva / resume summary
+
+**Smart Portfolio Optimizer and Trend Visualizer** is a Streamlit-based financial analytics dashboard that applies Markowitz mean–variance optimization to historical Yahoo Finance data. It compares maximum-Sharpe and minimum-volatility portfolios, visualizes the efficient frontier and asset relationships, and exports suggested allocations. The research extension is to test shrinkage covariance estimates and out-of-sample portfolio performance.
